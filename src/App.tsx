@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
+import { Route, Routes } from 'react-router-dom'
+import Navigation from './components/Navigation'
+import CatalogPage from './pages/CatalogPage'
+import FavoritesPage from './pages/FavoritesPage'
+import NotFoundPage from './pages/NotFoundPage'
+import ProductPage from './pages/ProductPage'
 import type { Product, ProductsResponse } from './types'
-import ProductList from './components/ProductList'
-import RequestState from './components/RequestState'
-import SearchForm from './components/SearchForm'
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const [query, setQuery] = useState('')
+  const [favoriteIds, setFavoriteIds] = useState<number[]>([])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -41,29 +44,49 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
-const normalizedQuery = query.toLowerCase()
-const visibleProducts = products.filter((product) =>
-  product.title.toLowerCase().includes(normalizedQuery),
-)
+  function toggleFavorite(id: number) {
+    setFavoriteIds((currentIds) =>
+      currentIds.includes(id)
+        ? currentIds.filter((favoriteId) => favoriteId !== id)
+        : [...currentIds, id],
+    )
+  }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">Каталог товаров</h1>
+    <>
+      <Navigation favoriteCount={favoriteIds.length} />
 
-      {loading && <RequestState status="loading" />}
-      {!loading && error && <RequestState status="error" />}
-
-      {!loading && !error && (
-        <>
-          <SearchForm onSearch={setQuery} />
-
-          {visibleProducts.length === 0 ? (
-            <p role="status">Ничего не найдено</p>
-          ) : (
-            <ProductList products={visibleProducts} />
-          )}
-        </>
-      )}
-    </main>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <CatalogPage
+              products={products}
+              loading={loading}
+              error={error}
+              favoriteIds={favoriteIds}
+              onToggleFavorite={toggleFavorite}
+            />
+          }
+        />
+        <Route
+          path="/favorites"
+          element={
+            <FavoritesPage
+              products={products}
+              favoriteIds={favoriteIds}
+              onToggleFavorite={toggleFavorite}
+            />
+          }
+        />
+        <Route
+          path="/products/:id"
+          element={
+            <ProductPage products={products} loading={loading} error={error} />
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   )
 }
